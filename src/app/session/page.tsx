@@ -10,6 +10,43 @@ import { ChevronLeft, CheckCircle2, ChevronRight } from 'lucide-react'
 
 type SessionStep = 'warmup' | 'input' | 'interactive' | 'expression' | 'output'
 
+const SESSION_STORAGE_KEY = 'speakflow_active_session_v1'
+
+interface StoredSessionState {
+  date: string
+  session: SessionTaskSet
+  completedSteps: SessionStep[]
+  activeStep: SessionStep | null
+}
+
+function todayKey(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function loadStoredSession(): StoredSessionState | null {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredSessionState
+    if (parsed.date !== todayKey() || !parsed.session) return null
+    if ((parsed.completedSteps?.length ?? 0) >= STEPS.length) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function saveStoredSession(state: StoredSessionState | null): void {
+  try {
+    if (!state) {
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      return
+    }
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state))
+  } catch {}
+}
+
 const STEPS: SessionStep[] = ['warmup', 'input', 'interactive', 'expression', 'output']
 
 const STEP_META: Record<SessionStep, { label: string; emoji: string; desc: string }> = {
@@ -40,11 +77,56 @@ export default function SessionPage() {
   }, [session, activeStep, setTaskContext])
 
   useEffect(() => {
+    const saved = loadStoredSession()
+    if (saved) {
+      Promise.resolve().then(() => {
+        setSession(saved.session)
+        setCompletedSteps(new Set(saved.completedSteps))
+        setActiveStep(saved.activeStep)
+        setLoading(false)
+      })
+      return
+    }
+
     buildSession()
-      .then(setSession)
+      .then(s => {
+        setSession(s)
+        saveStoredSession({
+          date: todayKey(),
+          session: s,
+          completedSteps: [],
+          activeStep: null,
+        })
+      })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    if (!session) return
+    if (completedSteps.size >= STEPS.length) {
+      saveStoredSession(null)
+      return
+    }
+    saveStoredSession({
+      date: todayKey(),
+      session,
+      completedSteps: [...completedSteps],
+      activeStep,
+    })
+  }, [session, completedSteps, activeStep])
+
+  const resetSession = () => {
+    saveStoredSession(null)
+    setLoading(true)
+    setError(null)
+    setCompletedSteps(new Set())
+    setActiveStep(null)
+    buildSession()
+      .then(s => setSession(s))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false))
+  }
 
   const handleComplete = async (transcript: string) => {
     if (!activeStep || !session) return
@@ -243,12 +325,21 @@ export default function SessionPage() {
               })}
             </div>
 
-            {doneCount > 0 && (
-              <Link href="/dashboard"
-                className="block w-full py-3 text-center text-sm text-gray-400 hover:text-gray-600 mt-2">
-                今日はここまで → ホームに戻る
-              </Link>
-            )}
+            <div className="flex items-center justify-center gap-4 mt-2">
+              {doneCount > 0 && (
+                <Link href="/dashboard"
+                  className="py-2 text-sm text-gray-400 hover:text-gray-600">
+                  今日はここまで → ホームに戻る
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={resetSession}
+                className="py-2 text-xs text-gray-400 hover:text-indigo-600"
+              >
+                別の5問に入れ替える
+              </button>
+            </div>
           </>
         )}
       </main>

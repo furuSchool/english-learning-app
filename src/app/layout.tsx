@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AgentShell } from "@/components/ui/AgentPanel";
+import { SelectionTTS } from "@/components/ui/SelectionTTS";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function RootLayout({
     <html lang="ja" className="h-full antialiased">
       <body className="min-h-full bg-gray-50" suppressHydrationWarning>
         <AgentShell>{children}</AgentShell>
+        <SelectionTTS />
       </body>
     </html>
   );
