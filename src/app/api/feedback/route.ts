@@ -38,7 +38,14 @@ const FEEDBACK_SCHEMA = {
     },
     saveable_phrases: {
       type: 'array',
-      items: { type: 'string' },
+      items: {
+        type: 'object',
+        properties: {
+          phrase: { type: 'string' },
+          meaning_ja: { type: 'string' },
+        },
+        required: ['phrase', 'meaning_ja'],
+      },
     },
     overall_comment_ja: { type: 'string' },
     ideal_answer: { type: 'string' },

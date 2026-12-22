@@ -96,8 +96,7 @@ export default function StockPage() {
         ) : reviewQueue ? (
           reviewDone ? (
             <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center space-y-4">
-              <p className="text-lg font-bold text-gray-900">このセットの復習完了</p>
-              <p className="text-sm text-gray-500">少し時間を空けてからまたサッと回してみてください。</p>
+              <p className="text-lg font-bold text-gray-900">復習完了</p>
               <div className="flex gap-2 justify-center pt-2">
                 <button
                   type="button"

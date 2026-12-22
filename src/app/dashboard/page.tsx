@@ -109,7 +109,7 @@ export default function DashboardPage() {
           className="flex items-center justify-between bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl px-6 py-5 transition-colors group">
           <div>
             <p className="font-bold text-lg">今日のセッションを始める</p>
-            <p className="text-indigo-200 text-sm mt-0.5">5タスク · 約12〜15分（1フェーズ約2〜4分からOK）</p>
+            <p className="text-indigo-200 text-sm mt-0.5">5タスク · 約15分</p>
           </div>
           <Play className="w-8 h-8 text-indigo-200 group-hover:text-white transition-colors" />
         </Link>

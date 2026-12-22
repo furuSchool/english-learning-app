@@ -68,7 +68,7 @@ export default function ParaphraseSprint({ taskId, content, onComplete }: Props)
   return (
     <div className="space-y-5">
       <div className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-        🎤 Warmup — 硬い英語を見て、会話でパッと出るシンプルな英語に言い換えてください
+        🎤 Warmup — 硬い英文をシンプルな口語に言い換えてください
       </div>
 
       {/* Progress bar */}

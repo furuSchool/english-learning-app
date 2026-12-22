@@ -135,15 +135,22 @@ export default function FeedbackPanel({
         <div className="space-y-2">
           <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">ストック候補</p>
           <ul className="space-y-2">
-            {feedback.saveable_phrases.map((phrase, i) => {
+            {feedback.saveable_phrases.map((item, i) => {
+              const phrase = typeof item === 'string' ? item : item.phrase
+              const meaningJa = typeof item === 'string' ? '' : (item.meaning_ja ?? '')
               const key = `sp-${i}`
               return (
                 <li key={i} className="flex items-center justify-between bg-emerald-50 rounded-xl px-4 py-2.5 gap-3">
-                  <p className="text-base text-emerald-800 italic flex-1">"{phrase}"</p>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-base text-emerald-800 italic">&ldquo;{phrase}&rdquo;</p>
+                    {meaningJa && (
+                      <p className="text-xs text-emerald-700/80 mt-0.5">{meaningJa}</p>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {saveErrors.has(key) && <span className="text-xs text-red-500">保存失敗</span>}
                     <button
-                      onClick={() => handleSave(key, phrase, '')}
+                      onClick={() => handleSave(key, phrase, meaningJa)}
                       disabled={saved.has(key)}
                       title="フレーズをストック"
                       className={`p-1.5 rounded-lg transition-colors ${saved.has(key) ? 'text-emerald-500' : 'text-gray-400 hover:text-indigo-600'}`}
@@ -205,7 +212,7 @@ export default function FeedbackPanel({
         <div className="space-y-2">
           <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">正解例</p>
           <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-            <p className="text-base text-amber-900 leading-relaxed italic">"{feedback.ideal_answer}"</p>
+            <p className="text-base text-amber-900 leading-relaxed italic">&ldquo;{feedback.ideal_answer}&rdquo;</p>
           </div>
         </div>
       )}

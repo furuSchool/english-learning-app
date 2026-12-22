@@ -76,7 +76,7 @@ export default function PodcastListening({ taskId, onComplete }: Props) {
       <audio controls src={pod.audio_url} className="w-full rounded-lg" />
 
       <p className="text-sm text-gray-500">
-        全部聞く必要はありません。最初の2〜3分聴いてから質問（2問）に回答してください。
+        最初の2〜3分聴いて回答してください。
       </p>
 
       {!listened && (

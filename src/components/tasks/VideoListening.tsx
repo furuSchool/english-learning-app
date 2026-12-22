@@ -48,7 +48,7 @@ export default function VideoListening({ taskId, content, onComplete }: Props) {
   return (
     <div className="space-y-5">
       <div className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
-        <span>🎤 Speaking — 動画の冒頭 2〜3分を見てから英語で答えてください</span>
+        <span>🎤 Speaking — 冒頭2〜3分だけ視聴して英語で回答</span>
         {timerOn && !watched && (
           <span className={`font-mono font-semibold shrink-0 ${elapsed >= targetSec ? 'text-amber-600' : 'text-indigo-600'}`}>
             <Clock className="w-3 h-3 inline mr-1" />
@@ -96,8 +96,8 @@ export default function VideoListening({ taskId, content, onComplete }: Props) {
         </div>
       </div>
 
-      <p className="text-sm text-gray-500 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-        💡 全編見る必要はありません。YouTubeで最初の2〜3分（導入〜主張）だけ視聴したら戻って回答してください。
+      <p className="text-xs text-gray-500 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+        YouTubeで2〜3分視聴したら戻って回答してください。
       </p>
 
       {!watched && (

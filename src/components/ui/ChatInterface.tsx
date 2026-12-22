@@ -180,9 +180,8 @@ export default function ChatInterface({
               ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
               : 'bg-gray-50 border-gray-200 text-gray-500 hover:text-gray-700'
           }`}
-          title="会話終了後の総括添削は常に実行されます"
         >
-          途中添削: {perTurnEnabled ? 'ON' : 'OFF（終了時まとめて）'}
+          途中添削: {perTurnEnabled ? 'ON' : 'OFF'}
         </button>
       </div>
 

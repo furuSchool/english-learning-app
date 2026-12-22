@@ -70,7 +70,7 @@ export default function InstantRecall({ taskId, content, onComplete }: Props) {
   return (
     <div className="space-y-5">
       <div className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-        🎤 Expression — 日本語を見て、受験文法の型を思い出しながらすぐ声に出してください
+        🎤 Expression — 日本語を見てすぐ英語で言ってみてください
       </div>
 
       {/* Progress bar */}
