@@ -1,7 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bot } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AgentContextProvider, useAgentContext } from './AgentContext'
 
 type ChatItem =
@@ -15,7 +14,163 @@ type ChatItem =
 function toolSummary(input: unknown): string {
   if (!input || typeof input !== 'object') return ''
   const v = Object.values(input as Record<string, unknown>).find(x => typeof x === 'string')
-  return typeof v === 'string' ? v.split('/').slice(-2).join('/').slice(0, 60) : ''
+  return typeof v === 'string' ? v.split('/').slice(-2).join('/').slice(0, 80) : ''
+}
+
+function renderInline(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
+  return parts.map((p, i) => {
+    if (p.startsWith('`') && p.endsWith('`') && p.length >= 2) {
+      return <code key={i}>{p.slice(1, -1)}</code>
+    }
+    if (p.startsWith('**') && p.endsWith('**') && p.length >= 4) {
+      return <strong key={i}>{p.slice(2, -2)}</strong>
+    }
+    return <Fragment key={i}>{p}</Fragment>
+  })
+}
+
+function AgentMarkdown({ text }: { text: string }) {
+  const blocks = text.split(/(```[\s\S]*?```)/g)
+  return (
+    <div className="pr-md">
+      {blocks.map((block, bi) => {
+        if (block.startsWith('```') && block.endsWith('```')) {
+          const code = block.replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '')
+          return (
+            <pre key={bi}>
+              <code>{code}</code>
+            </pre>
+          )
+        }
+        const lines = block.split('\n')
+        const nodes: React.ReactNode[] = []
+        let i = 0
+        while (i < lines.length) {
+          const line = lines[i]
+          if (!line.trim()) {
+            i++
+            continue
+          }
+          const h = line.match(/^(#{1,3})\s+(.+)$/)
+          if (h) {
+            const lvl = h[1].length
+            const content = renderInline(h[2])
+            nodes.push(
+              lvl === 1 ? <h1 key={i}>{content}</h1> : lvl === 2 ? <h2 key={i}>{content}</h2> : <h3 key={i}>{content}</h3>
+            )
+            i++
+            continue
+          }
+          if (/^[-*]\s+/.test(line)) {
+            const items: string[] = []
+            while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+              items.push(lines[i].replace(/^[-*]\s+/, ''))
+              i++
+            }
+            nodes.push(
+              <ul key={`ul-${i}`}>
+                {items.map((it, idx) => (
+                  <li key={idx}>{renderInline(it)}</li>
+                ))}
+              </ul>
+            )
+            continue
+          }
+          if (/^\d+\.\s+/.test(line)) {
+            const items: string[] = []
+            while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+              items.push(lines[i].replace(/^\d+\.\s+/, ''))
+              i++
+            }
+            nodes.push(
+              <ol key={`ol-${i}`}>
+                {items.map((it, idx) => (
+                  <li key={idx}>{renderInline(it)}</li>
+                ))}
+              </ol>
+            )
+            continue
+          }
+          const para: string[] = []
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^(#{1,3}|[-*]|\d+\.)\s+/.test(lines[i])
+          ) {
+            para.push(lines[i])
+            i++
+          }
+          nodes.push(<p key={`p-${i}`}>{renderInline(para.join('\n'))}</p>)
+        }
+        return <Fragment key={bi}>{nodes}</Fragment>
+      })}
+    </div>
+  )
+}
+
+function ItemRow({
+  m,
+  answer,
+}: {
+  m: ChatItem
+  answer: (id: string, allow: boolean) => void
+}) {
+  if (m.kind === 'user') {
+    return <div className="pr-msg-user">{m.display ?? m.text}</div>
+  }
+  if (m.kind === 'thinking') {
+    return (
+      <details className="pr-fold">
+        <summary>思考</summary>
+        <div className="pr-fold-body">{m.text}</div>
+      </details>
+    )
+  }
+  if (m.kind === 'tool') {
+    return (
+      <details className="pr-fold">
+        <summary>
+          {m.name} <span>{toolSummary(m.input)}</span>
+        </summary>
+        <pre className="pr-fold-body">{JSON.stringify(m.input, null, 2)}</pre>
+      </details>
+    )
+  }
+  if (m.kind === 'perm') {
+    return (
+      <div className="pr-perm">
+        <div>
+          <b>{m.tool}</b> を実行してよいですか
+        </div>
+        {m.input !== undefined && <pre>{JSON.stringify(m.input, null, 2)}</pre>}
+        {m.done ? (
+          <span className="pr-muted">{m.done}</span>
+        ) : (
+          <div className="pr-perm-actions">
+            <button className="pr-btn pr-btn-primary" onClick={() => answer(m.id, true)}>
+              許可
+            </button>
+            <button className="pr-btn" onClick={() => answer(m.id, false)}>
+              拒否
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
+  if (m.kind === 'error') {
+    return (
+      <div className="pr-msg-ai">
+        <AgentMarkdown text={`**エラー** ${m.message}`} />
+      </div>
+    )
+  }
+  return (
+    <div className="pr-msg-ai">
+      <AgentMarkdown text={m.text} />
+    </div>
+  )
 }
 
 function AgentDrawer({ open }: { open: boolean }) {
@@ -143,7 +298,7 @@ function AgentDrawer({ open }: { open: boolean }) {
       .catch(() => {
         if (alive) setItems([])
       })
-    setTimeout(() => inputRef.current?.focus(), 60)
+    setTimeout(() => inputRef.current?.focus(), 50)
     return () => {
       alive = false
     }
@@ -151,7 +306,7 @@ function AgentDrawer({ open }: { open: boolean }) {
 
   useEffect(() => {
     if (stickRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+      bottomRef.current?.scrollIntoView()
     }
   }, [items])
 
@@ -159,6 +314,7 @@ function AgentDrawer({ open }: { open: boolean }) {
     const message = input.trim()
     if (!message || busy) return
     setInput('')
+    if (inputRef.current) inputRef.current.style.height = 'auto'
 
     if (message === '/clear') {
       await fetch('/api/agent', { method: 'DELETE' })
@@ -202,119 +358,49 @@ function AgentDrawer({ open }: { open: boolean }) {
   if (!open) return null
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-full sm:w-[420px] lg:sticky lg:top-0 lg:h-screen bg-white border-l border-gray-200 flex flex-col">
-      <div
-        ref={boxRef}
-        onScroll={() => {
-          const el = boxRef.current
-          if (!el) return
-          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-        }}
-        className="flex-1 overflow-y-auto p-4 space-y-3 text-sm"
-      >
-        {!items ? (
-          <p className="text-gray-400 text-xs">読み込み中…</p>
-        ) : (
-          items.map((m, i) => {
-            if (m.kind === 'user') {
-              return (
-                <div key={i} className="flex justify-end">
-                  <div className="max-w-[88%] bg-indigo-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2 whitespace-pre-wrap leading-relaxed">
-                    {m.display ?? m.text}
-                  </div>
-                </div>
-              )
-            }
-            if (m.kind === 'thinking') {
-              return (
-                <details key={i} className="text-xs border border-gray-200 rounded-lg bg-gray-50">
-                  <summary className="px-2.5 py-1.5 cursor-pointer text-gray-500 select-none">思考</summary>
-                  <div className="px-2.5 pb-2 text-gray-600 whitespace-pre-wrap">{m.text}</div>
-                </details>
-              )
-            }
-            if (m.kind === 'tool') {
-              return (
-                <details key={i} className="text-xs border border-gray-200 rounded-lg bg-gray-50">
-                  <summary className="px-2.5 py-1.5 cursor-pointer text-gray-600 select-none flex items-center gap-1.5">
-                    <span className="font-mono font-medium">{m.name}</span>
-                    <span className="text-gray-400 truncate">{toolSummary(m.input)}</span>
-                  </summary>
-                  <pre className="px-2.5 pb-2 text-[11px] text-gray-600 overflow-x-auto">
-                    {JSON.stringify({ input: m.input, output: m.output }, null, 2)}
-                  </pre>
-                </details>
-              )
-            }
-            if (m.kind === 'perm') {
-              return (
-                <div key={i} className="border border-amber-200 bg-amber-50 rounded-xl p-3 space-y-2 text-xs">
-                  <div>
-                    <b className="font-mono">{m.tool}</b> を実行してよいですか
-                  </div>
-                  {m.input !== undefined && (
-                    <pre className="bg-white/80 border border-amber-100 rounded-lg p-2 text-[11px] text-gray-700 overflow-x-auto max-h-40">
-                      {JSON.stringify(m.input, null, 2)}
-                    </pre>
-                  )}
-                  {m.done ? (
-                    <span className="text-gray-500">{m.done}</span>
-                  ) : (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => answerPermission(m.id, true)}
-                        className="px-3 py-1 bg-indigo-600 text-white rounded-md font-medium hover:bg-indigo-700"
-                      >
-                        許可
-                      </button>
-                      <button
-                        onClick={() => answerPermission(m.id, false)}
-                        className="px-3 py-1 bg-white border border-gray-300 text-gray-700 rounded-md font-medium hover:bg-gray-50"
-                      >
-                        拒否
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )
-            }
-            if (m.kind === 'error') {
-              return (
-                <div key={i} className="text-xs text-red-600 whitespace-pre-wrap">
-                  エラー: {m.message}
-                </div>
-              )
-            }
-            return (
-              <div key={i} className="bg-gray-100 text-gray-800 rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap leading-relaxed">
-                {m.text}
-              </div>
-            )
-          })
-        )}
-        {busy && <div className="text-xs text-gray-400">…</div>}
-        <div ref={bottomRef} />
-      </div>
+    <aside className="pr-agent">
+      {!items ? (
+        <div className="pr-chat pr-muted">読み込み中…</div>
+      ) : (
+        <div
+          ref={boxRef}
+          onScroll={() => {
+            const el = boxRef.current
+            if (!el) return
+            stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+          }}
+          className="pr-chat"
+        >
+          {items.map((m, i) => (
+            <ItemRow key={i} m={m} answer={answerPermission} />
+          ))}
+          {busy && <div className="pr-dots">…</div>}
+          <div ref={bottomRef} />
+        </div>
+      )}
 
-      <div className="p-3 border-t border-gray-100 flex gap-2 items-end shrink-0">
+      <div className="pr-composer">
         <textarea
           ref={inputRef}
           rows={2}
           value={input}
-          onChange={e => setInput(e.target.value)}
+          onChange={e => {
+            setInput(e.target.value)
+            e.target.style.height = 'auto'
+            e.target.style.height = Math.min(e.target.scrollHeight, 180) + 'px'
+          }}
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault()
               send()
             }
           }}
-          placeholder="指示を入力 (Enter で送信、Shift+Enter で改行、/clear で新規)"
-          className="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          placeholder="質問する(Enter で送信、Shift+Enter で改行、/clear で新規)"
         />
         {busy && (
           <button
+            className="pr-btn"
             onClick={() => fetch('/api/agent/interrupt', { method: 'POST' })}
-            className="px-3 py-2 text-xs bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 shrink-0"
           >
             停止
           </button>
@@ -348,13 +434,13 @@ function AgentShellInner({ children }: { children: React.ReactNode }) {
         <button
           onClick={() => setOpen(prev => !prev)}
           title="Option+A"
-          className={`fixed bottom-4 right-4 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-sm text-xs font-medium transition-colors ${
+          style={{ right: open ? 436 : 16 }}
+          className={`fixed bottom-4 z-30 flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium border transition-colors ${
             open
-              ? 'bg-indigo-600 text-white border-indigo-600'
-              : 'bg-white/95 border-gray-200 text-gray-700 hover:border-indigo-400'
+              ? 'bg-[#fd7e14] text-white border-[#fd7e14]'
+              : 'bg-white text-[#2b2b29] border-[#e5e5e2] hover:bg-[#f5f4ef]'
           }`}
         >
-          <Bot className={`w-3.5 h-3.5 ${open ? 'text-white' : 'text-indigo-600'}`} />
           <span>エージェント</span>
           {hasError && <span className="w-2 h-2 rounded-full bg-red-500" />}
         </button>
