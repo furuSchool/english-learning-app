@@ -1,31 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { callAgyJson } from '@/lib/agy'
 import { buildFeedbackPrompt } from '@/lib/prompts'
+
+const PER_TURN_SCHEMA = {
+  type: 'object',
+  properties: {
+    corrections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          original: { type: 'string' },
+          corrected: { type: 'string' },
+        },
+        required: ['original', 'corrected'],
+      },
+    },
+  },
+  required: ['corrections'],
+}
+
+const FEEDBACK_SCHEMA = {
+  type: 'object',
+  properties: {
+    corrected_text: { type: 'string' },
+    corrections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          original: { type: 'string' },
+          corrected: { type: 'string' },
+          reason_ja: { type: 'string' },
+        },
+        required: ['original', 'corrected', 'reason_ja'],
+      },
+    },
+    saveable_phrases: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    overall_comment_ja: { type: 'string' },
+    ideal_answer: { type: 'string' },
+  },
+  required: ['corrections', 'saveable_phrases', 'overall_comment_ja', 'ideal_answer'],
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const { task_type, context } = await request.json() as {
+    const { task_type, context } = (await request.json()) as {
       task_type: string
       context: Record<string, unknown>
     }
 
     const prompt = buildFeedbackPrompt(task_type, context)
-    console.log('\n[DEBUG /api/feedback] task_type:', task_type)
-    console.log('[DEBUG /api/feedback] prompt:\n' + prompt)
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const jsonSchema = task_type === 'per_turn_correction' ? PER_TURN_SCHEMA : FEEDBACK_SCHEMA
 
-    const result = await model.generateContent(prompt)
-    const text = result.response.text().trim()
+    const feedback = await callAgyJson<Record<string, unknown>>({
+      prompt,
+      jsonSchema,
+    })
 
-    // Extract JSON block
-    const match = text.match(/\{[\s\S]*\}/)
-    if (!match) throw new Error('No JSON in response')
-
-    const feedback = JSON.parse(match[0])
     return NextResponse.json(feedback)
   } catch (error) {
     console.error('feedback error:', error)
-    return NextResponse.json({ error: 'Failed to get feedback' }, { status: 500 })
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to get feedback' },
+      { status: 500 }
+    )
   }
 }

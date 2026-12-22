@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AgentShell } from "@/components/ui/AgentPanel";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja" className="h-full antialiased">
-      <body className="min-h-full bg-gray-50" suppressHydrationWarning>{children}</body>
+      <body className="min-h-full bg-gray-50" suppressHydrationWarning>
+        <AgentShell>{children}</AgentShell>
+      </body>
     </html>
   );
 }

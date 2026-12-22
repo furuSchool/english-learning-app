@@ -1,13 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient as createServerClient } from '@supabase/supabase-js'
-
-// `tasks` only has a SELECT RLS policy — deleting requires the service role.
-function createAdminClient() {
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-}
+import { getDb } from '@/lib/db'
 
 // Removes a task from the pool as soon as the learner engages with its first
 // part (first sub-answer submitted / first chat message sent) — not just on
@@ -17,6 +9,7 @@ export async function POST(request: NextRequest) {
   const { taskId } = await request.json()
   if (!taskId) return NextResponse.json({ error: 'taskId required' }, { status: 400 })
 
-  await createAdminClient().from('tasks').delete().eq('id', taskId)
+  const db = getDb()
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(taskId)
   return NextResponse.json({ ok: true })
 }

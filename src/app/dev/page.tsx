@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Task } from '@/types'
 import { DEV_FIXTURES } from '@/lib/dev-fixtures'
 import { getTaskLabel, getCategoryLabel, getCategoryColor } from '@/lib/tasks'
 import TaskRunner from '@/components/tasks/TaskRunner'
+import { useAgentContext } from '@/components/ui/AgentContext'
 import { ChevronRight, RotateCcw } from 'lucide-react'
 
 const CATEGORIES = [
@@ -19,6 +20,13 @@ export default function DevPage() {
   const [selected, setSelected] = useState<Task>(DEV_FIXTURES[0])
   const [key, setKey] = useState(0)
   const [doneTypes, setDoneTypes] = useState<Set<string>>(new Set())
+  const agentCtx = useAgentContext()
+  const setTaskContext = agentCtx?.setTaskContext
+
+  useEffect(() => {
+    setTaskContext?.({ taskId: selected.id, taskType: selected.type, taskContent: selected.content })
+    return () => setTaskContext?.(null)
+  }, [selected, setTaskContext])
 
   const handleComplete = (transcript: string) => {
     setDoneTypes(prev => new Set([...prev, selected.type]))

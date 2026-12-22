@@ -33,7 +33,8 @@ export default function ChatInterface({
   const [loading, setLoading] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
-  // per-turn corrections: keyed by user message index in messages array
+  // per-turn corrections: default OFF to keep conversation fast; final FeedbackPanel still runs at end
+  const [perTurnEnabled, setPerTurnEnabled] = useState(false)
   const [corrections, setCorrections] = useState<Record<number, PerTurnCorrection | null>>({})
   const [correcting, setCorrecting] = useState<Record<number, boolean>>({})
 
@@ -54,7 +55,7 @@ export default function ChatInterface({
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SR) return
-    setVoiceSupported(true)
+    Promise.resolve().then(() => setVoiceSupported(true))
 
     const r = new SR()
     r.continuous = true
@@ -146,8 +147,10 @@ export default function ChatInterface({
     setLoading(true)
     setApiError(null)
 
-    // fire per-turn correction async (don't await — runs in parallel with AI response)
-    fetchPerTurnCorrection(text, userMsgIndex, priorAiMessage)
+    // fire per-turn correction async only when enabled
+    if (perTurnEnabled) {
+      fetchPerTurnCorrection(text, userMsgIndex, priorAiMessage)
+    }
 
     try {
       const res = await fetch('/api/chat', {
@@ -168,6 +171,21 @@ export default function ChatInterface({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setPerTurnEnabled(v => !v)}
+          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+            perTurnEnabled
+              ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+              : 'bg-gray-50 border-gray-200 text-gray-500 hover:text-gray-700'
+          }`}
+          title="会話終了後の総括添削は常に実行されます"
+        >
+          途中添削: {perTurnEnabled ? 'ON' : 'OFF（終了時まとめて）'}
+        </button>
+      </div>
+
       {apiError && (
         <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-base text-red-700">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />

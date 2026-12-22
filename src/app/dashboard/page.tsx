@@ -4,8 +4,7 @@ import { useState, useEffect } from 'react'
 import { getActivityLogs } from '@/lib/activity'
 import { getTaskCount } from '@/lib/tasks'
 import ActivityHeatmap from '@/components/ui/ActivityHeatmap'
-import { createClient } from '@/lib/supabase/client'
-import { BookMarked, LogOut, Play, RefreshCw, Zap } from 'lucide-react'
+import { BookMarked, Play, RefreshCw, Wrench, Zap } from 'lucide-react'
 import Link from 'next/link'
 
 export default function DashboardPage() {
@@ -15,12 +14,7 @@ export default function DashboardPage() {
   const [generating, setGenerating] = useState(false)
   const [generateMsg, setGenerateMsg] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadData()
-  }, [])
-
-  async function loadData() {
-    setLoading(true)
+  async function fetchData() {
     try {
       const [count, activity] = await Promise.all([
         getTaskCount(),
@@ -33,11 +27,9 @@ export default function DashboardPage() {
     }
   }
 
-  const handleLogout = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    window.location.href = '/'
-  }
+  useEffect(() => {
+    void fetchData()
+  }, [])
 
   const handleGenerate = async () => {
     setGenerating(true)
@@ -48,9 +40,9 @@ export default function DashboardPage() {
       if (!res.ok || data.error) {
         throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error))
       }
-      const warn = data.warnings?.length ? `（一部失敗: ${data.warnings.length}バッチ）` : ''
+      const warn = data.warnings?.length ? `（一部失敗: ${data.warnings.length}件）` : ''
       setGenerateMsg(`✓ ${data.added}件のタスクを追加しました${warn}`)
-      await loadData()
+      await fetchData()
     } catch (e) {
       setGenerateMsg(`エラー: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -76,15 +68,19 @@ export default function DashboardPage() {
       {/* Header */}
       <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <span className="text-lg font-bold text-indigo-700">SpeakFlow</span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-bold text-indigo-700">SpeakFlow</span>
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">Local</span>
+          </div>
+          <div className="flex items-center gap-4">
             <Link href="/stock" className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-indigo-600">
               <BookMarked className="w-4 h-4" />
               <span className="hidden sm:inline">Phrases</span>
             </Link>
-            <button onClick={handleLogout} className="text-gray-400 hover:text-gray-600">
-              <LogOut className="w-4 h-4" />
-            </button>
+            <Link href="/dev" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600">
+              <Wrench className="w-4 h-4" />
+              <span className="hidden sm:inline">Dev</span>
+            </Link>
           </div>
         </div>
       </header>
@@ -113,7 +109,7 @@ export default function DashboardPage() {
           className="flex items-center justify-between bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl px-6 py-5 transition-colors group">
           <div>
             <p className="font-bold text-lg">今日のセッションを始める</p>
-            <p className="text-indigo-200 text-sm mt-0.5">5タスク · 約15分</p>
+            <p className="text-indigo-200 text-sm mt-0.5">5タスク · 約12〜15分（1フェーズ約2〜4分からOK）</p>
           </div>
           <Play className="w-8 h-8 text-indigo-200 group-hover:text-white transition-colors" />
         </Link>
@@ -122,7 +118,7 @@ export default function DashboardPage() {
         {taskCount !== null && taskCount < 20 && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
             <p className="text-sm text-amber-800 font-medium">
-              タスクが残り{taskCount}件です。Geminiで新しいタスクを生成してください。
+              タスクが残り{taskCount}件です。下のボタンから新しいタスクを補充してください。
             </p>
           </div>
         )}
@@ -134,10 +130,10 @@ export default function DashboardPage() {
               <Zap className="w-4 h-4 text-indigo-600" />
               <h2 className="font-semibold text-gray-800">タスクを補充する</h2>
             </div>
-            <span className="text-xs text-gray-400">Gemini AI が生成</span>
+            <span className="text-xs text-gray-400">Antigravity (Gemini Helium)</span>
           </div>
           <p className="text-sm text-gray-500 mb-4">
-            5つのカテゴリ（Warmup/Input/Interactive/Expression/Output）からランダムに2つずつ選び、1問ずつ生成することを10回繰り返します（AI生成20問＋動画3問、計23問）。
+            5つのカテゴリ（Warmup/Input/Interactive/Expression/Output）からランダムに補充します（AI生成10問＋動画3問、計13問）。
           </p>
           <button
             onClick={handleGenerate}
@@ -147,7 +143,7 @@ export default function DashboardPage() {
             {generating ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                生成中... (2〜3分ほどかかります)
+                生成中...
               </>
             ) : (
               <>

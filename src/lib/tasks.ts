@@ -1,10 +1,9 @@
 import { Task, SessionTaskSet, TaskCategory } from '@/types'
-import { createClient } from '@/lib/supabase/client'
 
-const WARMUP_TYPES = ['rapid_fire_qa', 'shadowing_drill']
+const WARMUP_TYPES = ['rapid_fire_qa', 'shadowing_drill', 'paraphrase_sprint']
 const INPUT_TYPES = ['video_listening', 'tech_news_react', 'podcast_listening', 'quote_reaction']
 const INTERACTIVE_TYPES = ['ai_conversation', 'devils_advocate', 'information_gap', 'news_discussion']
-const EXPRESSION_TYPES = ['phrase_activation', 'collocation_builder', 'natural_expression', 'discourse_marker_drill', 'social_formula']
+const EXPRESSION_TYPES = ['phrase_activation', 'collocation_builder', 'natural_expression', 'discourse_marker_drill', 'social_formula', 'instant_recall']
 const OUTPUT_TYPES = ['impromptu_speak', 'situation_survival']
 
 function pick<T>(arr: T[]): T {
@@ -18,13 +17,13 @@ function pickDistinct<T extends { id: string }>(arr: T[], n: number, exclude: Se
 }
 
 export async function buildSession(): Promise<SessionTaskSet> {
-  const supabase = createClient()
-  const { data: tasks, error } = await supabase
-    .from('tasks')
-    .select('*')
-    .eq('active', true)
+  const res = await fetch('/api/tasks', { cache: 'no-store' })
+  if (!res.ok) {
+    throw new Error('タスクの読み込みに失敗しました。')
+  }
+  const tasks = (await res.json()) as Task[]
 
-  if (error || !tasks || tasks.length === 0) {
+  if (!tasks || tasks.length === 0) {
     throw new Error('タスクが見つかりません。ダッシュボードからタスクを生成してください。')
   }
 
@@ -53,18 +52,17 @@ export async function buildSession(): Promise<SessionTaskSet> {
 }
 
 export async function getTaskCount(): Promise<number> {
-  const supabase = createClient()
-  const { count } = await supabase
-    .from('tasks')
-    .select('*', { count: 'exact', head: true })
-    .eq('active', true)
-  return count ?? 0
+  const res = await fetch('/api/tasks?mode=count', { cache: 'no-store' })
+  if (!res.ok) return 0
+  const data = (await res.json()) as { count?: number }
+  return data.count ?? 0
 }
 
 export function getTaskLabel(type: string): string {
   const labels: Record<string, string> = {
     rapid_fire_qa: 'Rapid-Fire Q&A',
     shadowing_drill: 'Shadowing Drill',
+    paraphrase_sprint: 'Paraphrase Sprint',
     video_listening: 'Video Listening',
     tech_news_react: 'Tech News React',
     podcast_listening: 'Podcast Listening',
@@ -78,10 +76,36 @@ export function getTaskLabel(type: string): string {
     natural_expression: 'Natural Expression',
     discourse_marker_drill: 'Discourse Marker Drill',
     social_formula: 'Social Formula',
+    instant_recall: 'Instant Recall',
     impromptu_speak: 'Impromptu Speak',
     situation_survival: 'Situation Survival',
   }
   return labels[type] || type
+}
+
+export function getTaskEstimatedMinutes(type: string): number {
+  const mins: Record<string, number> = {
+    rapid_fire_qa: 2,
+    shadowing_drill: 2,
+    paraphrase_sprint: 2,
+    video_listening: 4,
+    tech_news_react: 3,
+    podcast_listening: 4,
+    quote_reaction: 2,
+    ai_conversation: 3,
+    devils_advocate: 3,
+    information_gap: 3,
+    news_discussion: 3,
+    phrase_activation: 2,
+    collocation_builder: 2,
+    natural_expression: 2,
+    discourse_marker_drill: 2,
+    social_formula: 2,
+    instant_recall: 2,
+    impromptu_speak: 3,
+    situation_survival: 3,
+  }
+  return mins[type] ?? 3
 }
 
 export function getCategoryLabel(category: TaskCategory): string {

@@ -1,19 +1,14 @@
+import crypto from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { GoogleGenerativeAI } from '@google/generative-ai'
-import { createClient as createServerClient } from '@supabase/supabase-js'
+import { callAgyJson } from '@/lib/agy'
+import { getDb } from '@/lib/db'
 import { buildGeneratePrompt } from '@/lib/prompts'
 import { CURATED_VIDEOS, pickRandomVideo } from '@/lib/ted-talks'
-
-function createAdminClient() {
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-}
 
 const CATEGORY_MAP: Record<string, string> = {
   rapid_fire_qa: 'warmup',
   shadowing_drill: 'warmup',
+  paraphrase_sprint: 'warmup',
   video_listening: 'input',
   quote_reaction: 'input',
   ai_conversation: 'interactive',
@@ -24,23 +19,31 @@ const CATEGORY_MAP: Record<string, string> = {
   natural_expression: 'expression',
   discourse_marker_drill: 'expression',
   social_formula: 'expression',
+  instant_recall: 'expression',
   impromptu_speak: 'output',
   situation_survival: 'output',
 }
 
-// Task types available for AI generation, grouped by session category.
-// video_listening is excluded — it comes from a curated list, no AI involved.
 const CATEGORY_TASK_TYPES: Record<string, string[]> = {
-  warmup: ['rapid_fire_qa', 'shadowing_drill'],
+  warmup: ['rapid_fire_qa', 'shadowing_drill', 'paraphrase_sprint'],
   input: ['quote_reaction'],
   interactive: ['ai_conversation', 'devils_advocate', 'information_gap'],
-  expression: ['phrase_activation', 'collocation_builder', 'natural_expression', 'discourse_marker_drill', 'social_formula'],
+  expression: ['phrase_activation', 'collocation_builder', 'natural_expression', 'discourse_marker_drill', 'social_formula', 'instant_recall'],
   output: ['impromptu_speak', 'situation_survival'],
 }
 
-const GENERATION_ROUNDS = 10
+const DEFAULT_ROUNDS = 5
 const CATEGORIES_PER_ROUND = 2
-const DELAY_BETWEEN_CALLS_MS = 500
+const CONCURRENCY = 3
+
+const TASK_SCHEMA = {
+  type: 'object',
+  properties: {
+    difficulty: { type: 'integer' },
+    content: { type: 'object' },
+  },
+  required: ['difficulty', 'content'],
+}
 
 function pickOne<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
@@ -51,7 +54,6 @@ function pickDistinct<T>(arr: T[], n: number): T[] {
   return shuffled.slice(0, n)
 }
 
-/** Generate 3 video_listening tasks from the curated list — no AI involved */
 function buildVideoTasks() {
   const usedIds: string[] = []
   return Array.from({ length: 3 }, () => {
@@ -72,26 +74,12 @@ function buildVideoTasks() {
   })
 }
 
-function serializeError(e: unknown): string {
-  if (e instanceof Error) return e.message
-  if (typeof e === 'string') return e
-  try { return JSON.stringify(e) } catch { return 'Unknown error' }
-}
-
-async function generateOneTask(
-  model: ReturnType<InstanceType<typeof GoogleGenerativeAI>['getGenerativeModel']>,
-  type: string
-): Promise<{ type: string; category: string; content: unknown; difficulty: number }> {
+async function generateOneTask(type: string) {
   const prompt = buildGeneratePrompt(type)
-  const result = await model.generateContent(prompt)
-  const text = result.response.text().trim()
-
-  const jsonStr = text
-    .replace(/^```(?:json)?\s*/m, '')
-    .replace(/\s*```$/m, '')
-    .trim()
-
-  const parsed = JSON.parse(jsonStr) as { difficulty?: number; content: unknown }
+  const parsed = await callAgyJson<{ difficulty?: number; content: unknown }>({
+    prompt,
+    jsonSchema: TASK_SCHEMA,
+  })
 
   return {
     type,
@@ -101,52 +89,65 @@ async function generateOneTask(
   }
 }
 
-export async function POST(_request: NextRequest) {
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-  const supabase = createAdminClient()
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => ({})) as { rounds?: number }
+  const rounds = typeof body.rounds === 'number' && body.rounds > 0 && body.rounds <= 15
+    ? body.rounds
+    : DEFAULT_ROUNDS
+
+  const db = getDb()
+  const insert = db.prepare(
+    'INSERT INTO tasks (id, type, category, content, difficulty, created_at, active) VALUES (?, ?, ?, ?, ?, ?, 1)'
+  )
+  const now = new Date().toISOString()
 
   let totalAdded = 0
   const errors: string[] = []
 
-  // 1. Insert curated video_listening tasks (no AI — guaranteed correct IDs)
-  const videoTasks = buildVideoTasks()
-  const { error: videoInsertError } = await supabase
-    .from('tasks')
-    .insert(videoTasks.map(r => ({ ...r, active: true })))
-  if (videoInsertError) {
-    errors.push(`video_listening insert failed: ${serializeError(videoInsertError)}`)
-  } else {
-    totalAdded += videoTasks.length
+  // 1. Curated video_listening tasks
+  for (const vt of buildVideoTasks()) {
+    try {
+      insert.run(crypto.randomUUID(), vt.type, vt.category, JSON.stringify(vt.content), vt.difficulty, now)
+      totalAdded += 1
+    } catch (e) {
+      errors.push(`video_listening insert failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
-  // 2. 10 rounds: each round randomly picks 2 of the 5 session categories, and
-  //    generates exactly 1 task (a random type within that category) for each —
-  //    one Gemini call per task, so topics stay varied and prompts stay small.
+  // 2. Pick task types across rounds and generate with bounded concurrency
   const categories = Object.keys(CATEGORY_TASK_TYPES)
-
-  for (let round = 0; round < GENERATION_ROUNDS; round++) {
-    const roundCategories = pickDistinct(categories, CATEGORIES_PER_ROUND)
-
-    for (const category of roundCategories) {
-      const type = pickOne(CATEGORY_TASK_TYPES[category])
-      try {
-        const row = await generateOneTask(model, type)
-        const { error: insertError } = await supabase
-          .from('tasks')
-          .insert([{ ...row, active: true }])
-
-        if (insertError) {
-          errors.push(`Insert failed for [${type}]: ${serializeError(insertError)}`)
-        } else {
-          totalAdded += 1
-        }
-      } catch (e) {
-        errors.push(`Generation failed for [${type}]: ${serializeError(e)}`)
-      }
-
-      await new Promise(r => setTimeout(r, DELAY_BETWEEN_CALLS_MS))
+  const typesToGenerate: string[] = []
+  for (let r = 0; r < rounds; r++) {
+    for (const cat of pickDistinct(categories, CATEGORIES_PER_ROUND)) {
+      typesToGenerate.push(pickOne(CATEGORY_TASK_TYPES[cat]))
     }
+  }
+
+  for (let i = 0; i < typesToGenerate.length; i += CONCURRENCY) {
+    const batch = typesToGenerate.slice(i, i + CONCURRENCY)
+    const results = await Promise.allSettled(batch.map(t => generateOneTask(t)))
+
+    results.forEach((res, idx) => {
+      const type = batch[idx]
+      if (res.status === 'fulfilled') {
+        try {
+          const row = res.value
+          insert.run(
+            crypto.randomUUID(),
+            row.type,
+            row.category,
+            JSON.stringify(row.content),
+            row.difficulty,
+            new Date().toISOString()
+          )
+          totalAdded += 1
+        } catch (e) {
+          errors.push(`Insert failed for [${type}]: ${e instanceof Error ? e.message : String(e)}`)
+        }
+      } else {
+        errors.push(`Generation failed for [${type}]: ${res.reason instanceof Error ? res.reason.message : String(res.reason)}`)
+      }
+    })
   }
 
   if (totalAdded === 0) {
@@ -162,5 +163,4 @@ export async function POST(_request: NextRequest) {
   })
 }
 
-// Export curated video count for admin info
 export { CURATED_VIDEOS }

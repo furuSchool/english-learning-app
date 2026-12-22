@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { Task, SessionTaskSet } from '@/types'
-import { buildSession, getTaskLabel, getCategoryLabel, getCategoryColor } from '@/lib/tasks'
+import { buildSession, getTaskLabel, getCategoryLabel, getCategoryColor, getTaskEstimatedMinutes } from '@/lib/tasks'
 import TaskRunner from '@/components/tasks/TaskRunner'
+import { useAgentContext } from '@/components/ui/AgentContext'
 import Link from 'next/link'
 import { ChevronLeft, CheckCircle2, ChevronRight } from 'lucide-react'
 
@@ -25,6 +26,18 @@ export default function SessionPage() {
   const [completedSteps, setCompletedSteps] = useState<Set<SessionStep>>(new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const agentCtx = useAgentContext()
+  const setTaskContext = agentCtx?.setTaskContext
+
+  useEffect(() => {
+    if (!session || !activeStep) {
+      setTaskContext?.(null)
+      return
+    }
+    const t = session[activeStep]
+    setTaskContext?.({ taskId: t.id, taskType: t.type, taskContent: t.content })
+    return () => setTaskContext?.(null)
+  }, [session, activeStep, setTaskContext])
 
   useEffect(() => {
     buildSession()
@@ -89,7 +102,10 @@ export default function SessionPage() {
             </button>
             <div className="flex-1">
               <p className="text-xs text-gray-400">{meta.emoji} フェーズ {stepNum} — {meta.label}</p>
-              <p className="text-sm font-semibold text-gray-800">{getTaskLabel(currentTask.type)}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-gray-800">{getTaskLabel(currentTask.type)}</p>
+                <span className="text-[11px] text-gray-400">約{getTaskEstimatedMinutes(currentTask.type)}分</span>
+              </div>
             </div>
             <div className="flex gap-1">
               {STEPS.map(s => (
@@ -122,6 +138,9 @@ export default function SessionPage() {
   // ── Phase picker ─────────────────────────────────────────────────────────
   const allDone = completedSteps.size === STEPS.length
   const doneCount = completedSteps.size
+  const remainingMinutes = STEPS
+    .filter(s => !completedSteps.has(s))
+    .reduce((sum, s) => sum + getTaskEstimatedMinutes(session[s].type), 0)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -132,7 +151,9 @@ export default function SessionPage() {
           </Link>
           <div className="flex-1">
             <p className="text-sm font-semibold text-gray-800">今日のセッション</p>
-            <p className="text-xs text-gray-400">{doneCount} / {STEPS.length} 完了</p>
+            <p className="text-xs text-gray-400">
+              {doneCount} / {STEPS.length} 完了{!allDone ? ` · 残り目安 約${remainingMinutes}分` : ''}
+            </p>
           </div>
           {/* Progress dots */}
           <div className="flex gap-1">
@@ -205,6 +226,9 @@ export default function SessionPage() {
                           <span className="text-xs text-gray-400">{meta.emoji} {meta.label}</span>
                           <span className={`text-xs font-semibold px-1.5 py-0 rounded-full border ${getCategoryColor(task.category)}`}>
                             {getCategoryLabel(task.category)}
+                          </span>
+                          <span className="text-[11px] text-gray-400 ml-auto shrink-0">
+                            約{getTaskEstimatedMinutes(task.type)}分
                           </span>
                         </div>
                         <p className="text-base font-semibold text-gray-800">{getTaskLabel(task.type)}</p>

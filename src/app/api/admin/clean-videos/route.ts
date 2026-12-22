@@ -1,56 +1,40 @@
 import { NextResponse } from 'next/server'
-import { createClient as createServerClient } from '@supabase/supabase-js'
+import { getDb, rowToTask } from '@/lib/db'
 import { CURATED_VIDEOS } from '@/lib/ted-talks'
-
-function createAdminClient() {
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-}
 
 /**
  * DELETE /api/admin/clean-videos
  * Removes all video_listening tasks whose youtube_id is NOT in the curated list.
- * Call this once to clean up Gemini-hallucinated video tasks already in the DB.
  */
 export async function DELETE() {
-  const supabase = createAdminClient()
-  const validIds = CURATED_VIDEOS.map(v => v.youtube_id)
+  try {
+    const db = getDb()
+    const validIds = new Set(CURATED_VIDEOS.map(v => v.youtube_id))
+    const rows = db.prepare("SELECT * FROM tasks WHERE type = 'video_listening'").all()
 
-  // Fetch all video_listening tasks
-  const { data: allVideos, error: fetchError } = await supabase
-    .from('tasks')
-    .select('id, content')
-    .eq('type', 'video_listening')
+    const badIds = rows
+      .map(rowToTask)
+      .filter(t => {
+        const content = t.content as { youtube_id?: string }
+        return !content?.youtube_id || !validIds.has(content.youtube_id)
+      })
+      .map(t => t.id)
 
-  if (fetchError) {
-    return NextResponse.json({ error: fetchError.message }, { status: 500 })
-  }
+    if (badIds.length === 0) {
+      return NextResponse.json({ deleted: 0, message: 'No invalid video tasks found.' })
+    }
 
-  // Filter to bad ones (youtube_id not in curated list)
-  const badIds = (allVideos ?? [])
-    .filter(t => {
-      const content = t.content as { youtube_id?: string }
-      return !content?.youtube_id || !validIds.includes(content.youtube_id)
+    const del = db.prepare('DELETE FROM tasks WHERE id = ?')
+    for (const id of badIds) {
+      del.run(id)
+    }
+
+    return NextResponse.json({
+      deleted: badIds.length,
+      message: `Deleted ${badIds.length} video_listening tasks with unverified YouTube IDs.`,
     })
-    .map(t => t.id)
-
-  if (badIds.length === 0) {
-    return NextResponse.json({ deleted: 0, message: 'No invalid video tasks found.' })
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    return NextResponse.json({ error: msg }, { status: 500 })
   }
-
-  const { error: deleteError } = await supabase
-    .from('tasks')
-    .delete()
-    .in('id', badIds)
-
-  if (deleteError) {
-    return NextResponse.json({ error: deleteError.message }, { status: 500 })
-  }
-
-  return NextResponse.json({
-    deleted: badIds.length,
-    message: `Deleted ${badIds.length} video_listening tasks with unverified YouTube IDs.`,
-  })
 }

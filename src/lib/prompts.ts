@@ -83,6 +83,21 @@ const SITUATION_SURVIVAL_SEEDS: Record<string, string[]> = {
   practical: ["a stranger asks for directions you don't know", 'you need to return a faulty product', "you're overcharged at a store"],
 }
 
+const GRAMMAR_RECALL_POOL = [
+  '仮定法過去 (If I were / could...)',
+  '仮定法過去完了・混合仮定法 (If I had..., would...)',
+  '関係副詞・非制限用法 (where / which)',
+  '分詞構文 (Looking back / Compared to...)',
+  '助動詞 + have p.p. (should have / might have / must have)',
+  '使役動詞・知覚動詞 (make / let / get someone to)',
+  '不定詞の否定・完了・疑問詞+to (how to / whether to)',
+  '比較・倍数・the 比較級, the 比較級',
+  '動名詞・前置詞+doing (without doing / instead of doing / look forward to doing)',
+  '結果・程度 (too ... to / so ... that / such ... that)',
+  '受動態と感情動詞 (bored vs boring / surprised / interested)',
+  '基本動詞の語法・前置詞 (remind A of B / prevent A from / depend on / suggest that)',
+]
+
 function pickOne<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
 }
@@ -203,6 +218,32 @@ Rules:
 - Build the scenario around this context: ${context}`
   },
 
+  instant_recall: () => {
+    const foci = pickDistinct(GRAMMAR_RECALL_POOL, 3)
+    const topics = pickDistinct(TOPIC_POOL, 3)
+    return `--- instant_recall (category: expression) ---
+content: { "items": [ { "japanese": "<short everyday Japanese sentence>", "grammar_focus": "<Japanese grammar label>", "hint_words": ["<word1>", "<word2>"], "sample_english": "<natural spoken English sentence>" } ] }
+Rules:
+- Exactly 3 items using these 3 grammar points in order:
+  1. ${foci[0]} (topic: ${topics[0]})
+  2. ${foci[1]} (topic: ${topics[1]})
+  3. ${foci[2]} (topic: ${topics[2]})
+- Target high-school / university-entrance grammar that learners know passively and need to say out loud quickly
+- Keep each Japanese sentence concise (1 sentence, 15-35 chars) so it can be spoken in under 5 seconds
+- sample_english must sound natural in real speech (use contractions like I'd, wouldn't, didn't), NOT stiff textbook translation
+- hint_words: 2 helpful English words/verbs (in base form)`
+  },
+
+  paraphrase_sprint: () => {
+    const topics = pickDistinct(TOPIC_POOL, 3)
+    return `--- paraphrase_sprint (category: warmup) ---
+content: { "items": [ { "formal_english": "<formal/textbook/academic English sentence>", "hard_word_note_ja": "<short Japanese translation + clue>", "casual_examples": ["<casual spoken version 1>", "<casual spoken version 2>"] } ] }
+Rules:
+- Exactly 3 items across topics: ${topics.join(', ')}
+- formal_english: realistic written/academic/exam-style sentence using stiff vocabulary or complex structure (12-22 words)
+- casual_examples: 2 short, natural ways a native speaker would say the exact same idea in casual conversation (simple words, Subject + Verb first)`
+  },
+
   impromptu_speak: () => {
     const { category, seed } = pickSeed(IMPROMPTU_TOPIC_SEEDS)
     return `--- impromptu_speak (category: output) ---
@@ -296,6 +337,10 @@ function taskSpecificFeedbackContext(taskType: string, ctx: Record<string, unkno
     }
     case 'social_formula':
       return `Skill: "${ctx.formula_focus}"\nScenario: "${ctx.scenario}"\nResponse: "${ctx.user_answer}"`
+    case 'instant_recall':
+      return `Japanese prompt: "${ctx.japanese}"\nTarget grammar: "${ctx.grammar_focus}"\nSample: "${ctx.sample_english}"\nLearner's spoken English: "${ctx.user_answer}"`
+    case 'paraphrase_sprint':
+      return `Formal English: "${ctx.formal_english}"\nLearner's casual paraphrase: "${ctx.user_paraphrase}"`
     case 'impromptu_speak':
       return `Topic: "${ctx.topic}"\nSpeech: "${ctx.user_answer}"`
     case 'ai_conversation':
@@ -376,12 +421,12 @@ Rules: Argue the opposite of whatever position the user takes, using real argume
 Hints, vague → specific: ${(content.reveal_hints as string[])?.map((h: string, i: number) => `${i + 1}. ${h}`).join('\n')}
 Full reveal: "${content.final_reveal}"
 
-Rules: Answer only what's asked — don't volunteer extra info. 2-3 sentences per turn. Start revealing more after 4-6 exchanges. Never correct English.`,
+Rules: Answer only what's asked — don't volunteer extra info. 2-3 sentences per turn. Start revealing more after 3-4 exchanges. Never correct English.`,
 
   situation_survival: (content) => `Role: ${content.character_description}
 Situation: ${content.topic_hint}
 
 Rules: Stay in character as the other person in this situation. Respond realistically — don't make it easy. 2-3 sentences per turn. Wrap up naturally after 2-3 exchanges. Never correct English.`,
 
-  news_discussion: (_content) => `Rules: Brief the learner on the news story like you're telling a friend, then ask for their reaction. Follow up with probing questions; share your own take occasionally. 2-3 sentences per turn. Never correct English.`,
+  news_discussion: () => `Rules: Brief the learner on the news story like you're telling a friend, then ask for their reaction. Follow up with probing questions; share your own take occasionally. 2-3 sentences per turn. Never correct English.`,
 }

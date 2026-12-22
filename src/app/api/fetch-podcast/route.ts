@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { callAgyJson } from '@/lib/agy'
 
-// BBC 6 Minute English — ~6 min episodes, public RSS with direct mp3 enclosures
 const BBC_RSS = 'https://podcasts.files.bbci.co.uk/p02pc9zn.rss'
 
 interface PodcastEpisode {
@@ -28,6 +27,17 @@ async function fetchLatestBBCEpisode(): Promise<PodcastEpisode | null> {
   }
 }
 
+const PODCAST_SCHEMA = {
+  type: 'object',
+  properties: {
+    questions: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+  },
+  required: ['questions'],
+}
+
 export async function GET() {
   try {
     const episode = await fetchLatestBBCEpisode()
@@ -35,10 +45,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Could not fetch podcast' }, { status: 404 })
     }
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    const prompt = `Based on this BBC Global News Podcast episode description, generate 3 listening comprehension + opinion questions in English.
+    const prompt = `Based on this BBC Global News Podcast episode description, generate 2 listening comprehension + opinion questions in English.
 
 Episode: "${episode.title}"
 Description: "${episode.description}"
@@ -46,21 +53,19 @@ Description: "${episode.description}"
 Questions should:
 1. Check basic comprehension (what happened / who was involved)
 2. Ask for the listener's reaction or opinion
-3. Connect to a broader theme or personal experience
 
-Return ONLY a JSON array of 3 question strings. No markdown.`
+Return ONLY JSON: { "questions": ["...", "..."] }.`
 
-    console.log('\n[DEBUG /api/fetch-podcast] prompt:\n' + prompt)
-    const result = await model.generateContent(prompt)
-    const text = result.response.text().trim()
-    const jsonStr = text.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
-    const questions: string[] = JSON.parse(jsonStr)
+    const { questions } = await callAgyJson<{ questions: string[] }>({
+      prompt,
+      jsonSchema: PODCAST_SCHEMA,
+    })
 
     return NextResponse.json({
       episode_title: episode.title,
       audio_url: episode.audio_url,
       description: episode.description,
-      questions,
+      questions: questions.slice(0, 2),
     })
   } catch (error) {
     console.error('fetch-podcast error:', error)

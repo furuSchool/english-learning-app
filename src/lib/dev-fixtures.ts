@@ -26,6 +26,35 @@ export const DEV_FIXTURES: Task[] = [
     source_context: "Casual conversation between two researchers at a coffee break",
   }),
 
+  makeTask('paraphrase_sprint', 'warmup', {
+    items: [
+      {
+        formal_english: "We had to postpone the meeting due to unforeseen circumstances.",
+        hard_word_note_ja: "「予期せぬ事情で会議を延期しなければならなかった」",
+        casual_examples: [
+          "We had to push the meeting back because something unexpected came up.",
+          "Something came up, so we moved the meeting to another day.",
+        ],
+      },
+      {
+        formal_english: "His explanation was not sufficient to convince the committee.",
+        hard_word_note_ja: "「彼の説明は委員会を納得させるには不十分だった」",
+        casual_examples: [
+          "His explanation wasn't enough to convince everyone.",
+          "He didn't explain it well enough for them to buy it.",
+        ],
+      },
+      {
+        formal_english: "I would appreciate it if you could refrain from discussing this prematurely.",
+        hard_word_note_ja: "「時期尚早にこの件を話すのは控えていただけると助かります」",
+        casual_examples: [
+          "Could we hold off on talking about this for now?",
+          "Please keep this quiet until we're ready.",
+        ],
+      },
+    ],
+  }),
+
   makeTask('video_listening', 'input', {
     youtube_id: 'arj7oStGLkU',
     title: 'Inside the Mind of a Master Procrastinator',
@@ -146,6 +175,29 @@ export const DEV_FIXTURES: Task[] = [
       "You might be right, but from my perspective...",
     ],
     scenario: "During a group project meeting, a teammate suggests cutting a key feature to save time. You disagree, but don't want to cause tension. Practice pushing back politely in English.",
+  }),
+
+  makeTask('instant_recall', 'expression', {
+    items: [
+      {
+        japanese: "昨日もっと早く寝ていたら、今こんなに眠くないのに。",
+        grammar_focus: "混合仮定法 (If had p.p. ..., would ...)",
+        hint_words: ["go to bed", "sleepy"],
+        sample_english: "If I had gone to bed earlier last night, I wouldn't be so sleepy right now.",
+      },
+      {
+        japanese: "彼がその締切を忘れるはずがないよ、昨日話したばかりだし。",
+        grammar_focus: "助動詞 + have p.p. (can't have)",
+        hint_words: ["deadline", "just"],
+        sample_english: "He can't have forgotten the deadline — we literally just talked about it yesterday.",
+      },
+      {
+        japanese: "その論文を読むのに思ったより時間がかかった。",
+        grammar_focus: "It takes time to ... + 比較",
+        hint_words: ["paper", "expect"],
+        sample_english: "It took me longer to read that paper than I expected.",
+      },
+    ],
   }),
 
   makeTask('impromptu_speak', 'output', {

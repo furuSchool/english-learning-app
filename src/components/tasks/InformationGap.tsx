@@ -30,7 +30,7 @@ export default function InformationGap({ taskId, content, onComplete }: Props) {
   return (
     <div className="space-y-4">
       <div className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-        ✍️ Interactive — 質問を重ねて状況を解明してください（4往復以上）
+        ✍️ Interactive — 質問を重ねて状況を解明してください（3往復以上）
       </div>
 
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
@@ -45,7 +45,7 @@ export default function InformationGap({ taskId, content, onComplete }: Props) {
           taskType="information_gap"
           taskContent={content as unknown as Record<string, unknown>}
           initialMessage="I know what's going on. Ask me questions and I'll tell you what I can."
-          minExchanges={4}
+          minExchanges={3}
           onComplete={handleChatComplete}
         />
       )}

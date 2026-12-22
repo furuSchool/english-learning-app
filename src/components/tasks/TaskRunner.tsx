@@ -3,6 +3,7 @@
 import { Task } from '@/types'
 import RapidFireQA from './RapidFireQA'
 import ShadowingDrill from './ShadowingDrill'
+import ParaphraseSprint from './ParaphraseSprint'
 import VideoListening from './VideoListening'
 import TechNewsReact from './TechNewsReact'
 import PodcastListening from './PodcastListening'
@@ -16,14 +17,15 @@ import CollocationBuilder from './CollocationBuilder'
 import NaturalExpression from './NaturalExpression'
 import DiscourseMarkerDrill from './DiscourseMarkerDrill'
 import SocialFormula from './SocialFormula'
+import InstantRecall from './InstantRecall'
 import ImpromtuSpeak from './ImpromtuSpeak'
 import SituationSurvival from './SituationSurvival'
 import type {
-  RapidFireQAContent, ShadowingDrillContent, VideoListeningContent,
+  RapidFireQAContent, ShadowingDrillContent, ParaphraseSprintContent, VideoListeningContent,
   QuoteReactionContent, AIConversationContent, DevilsAdvocateContent,
   InformationGapContent, PhraseActivationContent, CollocationContent,
   NaturalExpressionContent, DiscourseMarkerContent, SocialFormulaContent,
-  ImpromtuSpeakContent, SituationSurvivalContent,
+  InstantRecallContent, ImpromtuSpeakContent, SituationSurvivalContent,
 } from '@/types'
 
 interface TaskRunnerProps {
@@ -39,6 +41,8 @@ export default function TaskRunner({ task, onComplete }: TaskRunnerProps) {
       return <RapidFireQA content={task.content as RapidFireQAContent} {...p} />
     case 'shadowing_drill':
       return <ShadowingDrill content={task.content as ShadowingDrillContent} {...p} />
+    case 'paraphrase_sprint':
+      return <ParaphraseSprint content={task.content as ParaphraseSprintContent} {...p} />
     case 'video_listening':
       return <VideoListening content={task.content as VideoListeningContent} {...p} />
     case 'tech_news_react':
@@ -65,6 +69,8 @@ export default function TaskRunner({ task, onComplete }: TaskRunnerProps) {
       return <DiscourseMarkerDrill content={task.content as DiscourseMarkerContent} {...p} />
     case 'social_formula':
       return <SocialFormula content={task.content as SocialFormulaContent} {...p} />
+    case 'instant_recall':
+      return <InstantRecall content={task.content as InstantRecallContent} {...p} />
     case 'impromptu_speak':
       return <ImpromtuSpeak content={task.content as ImpromtuSpeakContent} {...p} />
     case 'situation_survival':

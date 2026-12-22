@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { consumeTask } from '@/lib/consumeTask'
+import { useAgentContext } from '@/components/ui/AgentContext'
 
 export interface FeedbackCorrection {
   original: string
@@ -21,6 +22,7 @@ export function useFeedback() {
   const [feedback, setFeedback] = useState<FeedbackData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const agentCtx = useAgentContext()
 
   const getFeedback = async (taskType: string, context: Record<string, unknown>, taskId?: string) => {
     if (taskId) consumeTask(taskId)
@@ -36,7 +38,9 @@ export function useFeedback() {
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`)
       setFeedback(data)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(msg)
+      agentCtx?.reportError(`feedback (${taskType}): ${msg}`)
     } finally {
       setLoading(false)
     }

@@ -1,6 +1,7 @@
 export type TaskType =
   | 'rapid_fire_qa'
   | 'shadowing_drill'
+  | 'paraphrase_sprint'
   | 'video_listening'
   | 'tech_news_react'
   | 'podcast_listening'
@@ -14,6 +15,7 @@ export type TaskType =
   | 'natural_expression'
   | 'discourse_marker_drill'
   | 'social_formula'
+  | 'instant_recall'
   | 'impromptu_speak'
   | 'situation_survival'
 
@@ -36,6 +38,8 @@ export interface VideoListeningContent {
   channel: string
   speaker?: string
   question: string
+  start_sec?: number
+  clip_minutes?: number
 }
 
 export interface LiveContent {
@@ -135,6 +139,23 @@ export interface SocialFormulaContent {
   scenario: string
 }
 
+export interface InstantRecallContent {
+  items: {
+    japanese: string
+    grammar_focus: string
+    hint_words: string[]
+    sample_english: string
+  }[]
+}
+
+export interface ParaphraseSprintContent {
+  items: {
+    formal_english: string
+    hard_word_note_ja: string
+    casual_examples: string[]
+  }[]
+}
+
 export interface ImpromtuSpeakContent {
   topic: string
   category: string
@@ -164,6 +185,8 @@ export type TaskContent =
   | NaturalExpressionContent
   | DiscourseMarkerContent
   | SocialFormulaContent
+  | InstantRecallContent
+  | ParaphraseSprintContent
   | ImpromtuSpeakContent
   | SituationSurvivalContent
 
