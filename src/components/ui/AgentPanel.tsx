@@ -31,7 +31,7 @@ function AgentDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [busy, setBusy] = useState(false)
   const [input, setInput] = useState('')
   const [model, setModel] = useState('gemini-helium-medium')
-  const [mode, setMode] = useState<'default' | 'auto'>('default')
+  const [mode, setMode] = useState<'default' | 'auto'>('auto')
   const [restarting, setRestarting] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -257,8 +257,8 @@ function AgentDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
           className="text-xs border border-gray-200 rounded-md px-1.5 py-1 text-gray-600 bg-gray-50"
           title="権限モード"
         >
-          <option value="default">確認あり</option>
           <option value="auto">Auto</option>
+          <option value="default">毎回確認</option>
         </select>
         <div className="ml-auto flex items-center gap-1">
           <button

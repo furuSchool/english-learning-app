@@ -387,7 +387,7 @@ class AgentManager {
     userDisplay,
     contextSummary,
     model = DEFAULT_AGENT_MODEL,
-    mode = 'default',
+    mode = 'auto',
   }: {
     userDisplay: string
     contextSummary?: string
@@ -463,7 +463,7 @@ class AgentManager {
   }
 }
 
-const AGENT_MANAGER_VERSION = 3
+const AGENT_MANAGER_VERSION = 4
 
 declare global {
   var __englishAppAgent: AgentManager | undefined

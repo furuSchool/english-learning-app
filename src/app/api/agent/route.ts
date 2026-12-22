@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       userDisplay: trimmed,
       contextSummary: context,
       model,
-      mode: mode === 'auto' ? 'auto' : 'default',
+      mode: mode === 'default' ? 'default' : 'auto',
     })
 
     return NextResponse.json({ ok: true })
